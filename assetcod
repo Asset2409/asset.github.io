@@ -1,0 +1,59 @@
+/* app_duel.js — two-player speed duel on one screen (phone, tablet or smart board) */
+(function(){const {$,$$,T,esc,LX}=App;
+const GOAL=10,PEN=2;
+const css=`.duel{display:grid;grid-template-columns:1fr 1fr;gap:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.duel .pl{border:3px solid var(--c);border-radius:16px;padding:10px;background:color-mix(in srgb,var(--c) 8%,var(--card,#fff));position:relative;min-width:0}
+.duel .pl h4{margin:0 0 6px;color:var(--c);display:flex;justify-content:space-between;gap:6px;font-size:1.05rem}
+.duel .bar{height:30px;border-radius:15px;background:rgba(0,0,0,.08);position:relative;overflow:hidden;margin-bottom:8px}
+.duel .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c);opacity:.25;transition:width .3s}
+.duel .bar b{position:absolute;top:1px;transition:left .3s;font-size:22px;line-height:28px}
+.duel .bar:after{content:'🏁';position:absolute;right:4px;top:2px;font-size:20px}
+.duel .q{font-size:1.15rem;min-height:3.2em;margin:4px 0 8px;word-break:break-word}
+.duel .ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.duel .ops button{min-height:56px;font-size:1.15rem;font-weight:700;border-radius:12px;border:2px solid var(--c);background:var(--card,#fff);color:inherit;cursor:pointer;touch-action:manipulation}
+.duel .ops button.good{background:#2e9e5b;color:#fff;border-color:#2e9e5b}.duel .ops button.bad{background:#d62828;color:#fff;border-color:#d62828}
+.duel .dlock{position:absolute;inset:0;border-radius:13px;background:rgba(214,40,40,.18);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;color:#d62828}
+.duel .win{position:absolute;inset:0;border-radius:13px;background:rgba(46,158,91,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.5rem;font-weight:800;text-align:center;padding:10px}
+.duel .lose{background:rgba(60,60,60,.9)}
+.dtop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.drope{border:3px solid #10232b;border-radius:14px;padding:6px;margin-bottom:10px;background:#f4fbff}
+.dtop .clock{font:700 1.4rem/1 "Courier New",monospace}
+.dnames{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.dnames input{flex:1;min-width:120px}
+@media (max-width:700px){.duel{grid-template-columns:1fr}.duel.face .pl:first-child{transform:rotate(180deg)}}`;
+if(!document.getElementById('duelcss')){const s=document.createElement('style');s.id='duelcss';s.textContent=css;document.head.appendChild(s)}
+const icons=['🐎','🏎️','🐪','🦅'];
+function mkDuel(mode){const RW=5;return {t:mode==='rope'?LX('Арқан тарту (2 оқушы / 2 команда, жылдамдық)','Арқан тарту — перетягивание каната (2 ученика, на скорость)','Tug of war (2 players, speed)'):LX('Екеуара жарыс (2 оқушы, жылдамдық)','Дуэль на скорость (2 ученика)','Speed duel (2 players)'),
+ d:mode==='rope'?LX('Екі оқушы бір уақытта шешеді. Дұрыс жауап — арқанды өзіңе тартасың, қате — арқан қарсыласқа кетеді және 2 секунд айып. Таңбаны өз жағына бірінші өткізген жеңеді!','Два ученика решают одновременно. Верно — тянешь канат к себе, ошибка — канат уходит к сопернику и 2 секунды штрафа. Кто первым перетянет метку — победил!','Both solve at the same time. Right pulls the rope your way, wrong gives it to the rival plus a 2 s penalty.'):LX('Екі оқушы бір экранда қатар ойнайды. Әркім өз сұрағын шешеді: дұрыс — алға, қате — артқа және 2 секунд айып. Мәреге бірінші жеткен жеңеді!','Два ученика играют одновременно на одном экране. Каждый решает свои задачи: верно — вперёд, ошибка — назад и 2 секунды штрафа. Кто первым до финиша — победил!','Two students play at once on one screen. Each solves own tasks: right — forward, wrong — back plus a 2 s penalty. First to the finish wins!'),
+ run(h,u){
+  let nm=mode==='rope'?[T(LX('Батырлар','Батыры','Batyrs')),T(LX('Тұлпарлар','Тулпары','Tulpars'))]:[T(LX('1-оқушы','Ученик 1','Player 1')),T(LX('2-оқушы','Ученик 2','Player 2'))],face=false,ic=[0,1];
+  try{const s=JSON.parse(localStorage.getItem('sm_duel_'+mode)||'null');if(s){nm=s.nm||nm;face=!!s.face;ic=s.ic||ic}}catch(e){}
+  const setup=()=>{h.innerHTML=`<div class="dnames"><input id="dn0" value="${esc(nm[0])}" aria-label="1"><input id="dn1" value="${esc(nm[1])}" aria-label="2"></div>
+   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="dface" ${face?'checked':''} style="width:20px;height:20px"> ${T(LX('Телефонда бір-біріне қарама-қарсы отыру (жоғарғы жағы аударылады)','На телефоне сидеть друг напротив друга (верх переворачивается)','Phone: sit face to face (top half flips)'))}</label>
+   <button class="btn gold" id="dgo" style="width:100%;min-height:52px;font-size:1.15rem">▶ ${T(LX('Бастау! 3-2-1','Старт! 3-2-1','Start! 3-2-1'))}</button>`;
+   $('#dgo',h).onclick=()=>{nm=[$('#dn0',h).value.trim()||nm[0],$('#dn1',h).value.trim()||nm[1]];face=$('#dface',h).checked;try{localStorage.setItem('sm_duel_'+mode,JSON.stringify({nm,face,ic}))}catch(e){}countdown()}};
+  const timers=[];const clear=()=>{timers.forEach(x=>{clearInterval(x);clearTimeout(x)});timers.length=0};App.cleanup=clear;
+  const countdown=()=>{let n=3;h.innerHTML=`<div style="text-align:center;font-size:5rem;font-weight:900;padding:30px" id="cd">3</div>`;const t=setInterval(()=>{n--;const el=$('#cd',h);if(!el){clearInterval(t);return}if(n>0)el.textContent=n;else{clearInterval(t);play()}},700);timers.push(t)};
+  const play=()=>{clear();try{h.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}const seed=Date.now().toString(36);const st=[0,1].map(k=>({pos:0,i:0,ok:0,bad:0,lock:false,q:null}));let over=false;const t0=Date.now();const cols=[u.col||'#0093b4','#c2185b'];
+   h.innerHTML=`<div class="dtop"><b>${mode==='rope'?T(LX('Арқан тарту','Перетягивание','Tug of war'))+' · '+RW:T(LX('Мәре','Финиш','Finish'))+': '+GOAL}</b><span class="clock" id="dclk">0.0</span><button class="btn sm ghost" id="dstop">■ ${T(LX('Тоқтату','Стоп','Stop'))}</button></div>
+   ${mode==='rope'?'<div class="drope" id="drope"></div>':''}<div class="duel ${face?'face':''}">${[0,1].map(k=>`<div class="pl" id="pl${k}" style="--c:${cols[k]}"><h4><span>${mode==='rope'?'💪':icons[ic[k]]} ${esc(nm[k])}</span><span id="sc${k}">${mode==='rope'?'✔ 0':'0 / '+GOAL}</span></h4><div class="bar" ${mode==='rope'?'style="display:none"':''}><i id="bi${k}" style="width:0"></i><b id="bb${k}" style="left:2px">${icons[ic[k]]}</b></div><div id="qa${k}"></div></div>`).join('')}</div>`;
+   const clk=setInterval(()=>{const e=$('#dclk',h);if(!e){clear();return}e.textContent=((Date.now()-t0)/1000).toFixed(1)},100);timers.push(clk);
+   $('#dstop',h).onclick=()=>{clear();setup()};
+   let rope=0;const people=(c,flip)=>[0,1,2].map(j=>`<g transform="translate(${flip?300+j*34:76-j*34} 0)${flip?' scale(-1 1)':''}"><circle cx="0" cy="40" r="9" fill="${c}"/><path d="M0 49 L-6 78 M0 56 L14 62 M-6 78 L-14 98 M-6 78 L4 98" stroke="${c}" stroke-width="6" stroke-linecap="round" fill="none"/></g>`).join('');
+   const drawRope=()=>{const e=$('#drope',h);if(!e)return;const off=rope/RW*90;e.innerHTML=`<svg viewBox="0 0 400 110" width="100%" style="max-height:150px"><rect x="0" y="98" width="400" height="12" fill="#c9e7b5"/><line x1="200" y1="0" x2="200" y2="110" stroke="#d62828" stroke-width="3" stroke-dasharray="6 5"/><line x1="110" y1="0" x2="110" y2="110" stroke="${cols[0]}" stroke-width="2" opacity=".5"/><line x1="290" y1="0" x2="290" y2="110" stroke="${cols[1]}" stroke-width="2" opacity=".5"/><g transform="translate(${off} 0)" style="transition:transform .3s"><line x1="40" y1="62" x2="360" y2="62" stroke="#8b5a2b" stroke-width="6"/><rect x="194" y="52" width="12" height="20" fill="#f5c400" stroke="#10232b"/>${people(cols[0],false)}${people(cols[1],true)}</g></svg><div class="row sp" style="font-weight:800"><span style="color:${cols[0]}">◀ ${esc(nm[0])}</span><span>${rope<0?'◀ ':''}${Math.abs(rope)} / ${RW}${rope>0?' ▶':''}</span><span style="color:${cols[1]}">${esc(nm[1])} ▶</span></div>`};
+   const pull=(k,ok)=>{const e=$('#sc'+k,h);if(e)e.textContent='✔ '+st[k].ok+' · ✘ '+st[k].bad;const dir=k===0?-1:1;rope+=ok?dir:-dir;rope=Math.max(-RW,Math.min(RW,rope));drawRope();if(Math.abs(rope)>=RW){finish(rope<0?0:1);return true}return false};
+   const move=k=>{if(mode==='rope')return;const s=st[k],p=s.pos/GOAL;$('#bi'+k,h).style.width=(p*100)+'%';$('#bb'+k,h).style.left=`calc(${p*100}% - ${p*34}px + 2px)`;$('#sc'+k,h).textContent=`${s.pos} / ${GOAL}`};
+   const finish=w=>{over=true;clear();const sec=((Date.now()-t0)/1000).toFixed(1);
+    [0,1].forEach(k=>{const s=st[k];$('#pl'+k,h).insertAdjacentHTML('beforeend',`<div class="win ${k===w?'':'lose'}">${k===w?'🏆 '+T(LX('Жеңіс!','Победа!','Winner!')):T(LX('Келесіде!','В следующий раз!','Next time!'))}<small style="font-size:1rem;font-weight:600">✔ ${s.ok} · ✘ ${s.bad}${k===w?' · '+sec+' s':''}</small></div>`)});
+    h.insertAdjacentHTML('beforeend',`<div class="gend win" style="margin-top:10px"><h3>${esc(nm[w])} ${T(LX('жеңді','победил(а)','wins'))} · ${sec} s</h3><button class="btn gold" id="dag">${T(LX('Қайта ойнау','Сыграть ещё','Play again'))}</button> <button class="btn ghost" id="dch">${T(LX('Аттарын өзгерту','Сменить имена','Change names'))}</button></div>`);
+    App.confetti&&App.confetti(h);$('#dag',h).onclick=countdown;$('#dch',h).onclick=setup};
+   const ask=k=>{if(over)return;const s=st[k];const g=u.gens[s.i%u.gens.length];const q=G.make(g,`duel|${seed}|${k}|${s.i}`);s.i++;s.q=q;
+    const ops=q.opts.slice(0,4);if(ops.indexOf(q.show)<0)ops[Math.floor(Math.random()*ops.length)]=q.show;
+    const box=$('#qa'+k,h);box.innerHTML=`<p class="q">${T(q.q)}</p><div class="ops">${ops.map(o=>`<button type="button" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+    $$('button',box).forEach(b=>{const hit=ev=>{if(ev&&ev.type==='touchend'){ev.preventDefault()}if(over||s.lock)return;s.lock=true;const ok=b.dataset.v===q.show;b.classList.add(ok?'good':'bad');
+     if(ok){s.ok++;if(mode==='rope'){if(pull(k,true))return}else{s.pos=Math.min(GOAL,s.pos+1);move(k);if(s.pos>=GOAL){finish(k);return}}const t=setTimeout(()=>{s.lock=false;ask(k)},350);timers.push(t)}
+     else{s.bad++;if(mode==='rope'){if(pull(k,false))return}else{s.pos=Math.max(0,s.pos-1);move(k)}$$('button',box).forEach(x=>{if(x.dataset.v===q.show)x.classList.add('good')});
+      let n=PEN;$('#pl'+k,h).insertAdjacentHTML('beforeend',`<div class="dlock" id="lk${k}">⏳ ${n}</div>`);const t=setInterval(()=>{n--;const l=$('#lk'+k,h);if(n<=0||!l){clearInterval(t);l&&l.remove();s.lock=false;ask(k)}else l.textContent='⏳ '+n},1000);timers.push(t)}};b.addEventListener('touchend',hit,{passive:false});b.addEventListener('click',hit)})};
+   drawRope();ask(0);ask(1)};
+  setup()}}}
+App.RACE.arqan=mkDuel('rope');App.RACE.duel=mkDuel('race');
+})();
